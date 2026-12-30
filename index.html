@@ -1,0 +1,2559 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MANUU Print — Shopkeeper Desk</title>
+  <meta name="description" content="Real-time print queue dashboard for the Maulana Azad National Urdu University print shop desk." />
+  <meta property="og:title" content="MANUU Print — Shopkeeper Desk" />
+  <meta property="og:description" content="Real-time print queue dashboard for the Maulana Azad National Urdu University print shop desk." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Google Fonts: Plus Jakarta Sans (UI & Headings) + JetBrains Mono (Tokens, Timers, Costs) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Supabase JS v2 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Tailwind CSS v3 Play CDN (zero build step, works directly in Chrome & Netlify) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            cream: '#FFFBF5',
+            paper: '#F5F0E8',
+            peach: '#FFF7ED',
+            butter: '#FEF9C3',
+            mint: '#ECFDF5',
+            stonewarm: '#E7E5E4',
+            espresso: '#78716C',
+            charcoal: '#292524',
+            deskdark: '#1C1917',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* =====================================================================
+       Warm Stationery & Paper-Craft Theme Variables
+       Light (default) mirrors the MANUU Print Android app palette exactly.
+       Dark mode uses warm espresso/stone tones — never harsh neon or blue.
+       ===================================================================== */
+    :root {
+      --bg-canvas: #FFFBF5;
+      --bg-dot: rgba(120, 113, 108, 0.14);
+      --bg-surface: #FFFFFF;
+      --bg-header: rgba(255, 251, 245, 0.88);
+      --bg-paper: #F5F0E8;
+      --bg-peach: #FFF7ED;
+      --bg-butter: #FEF9C3;
+      --bg-mint: #ECFDF5;
+      --border-hairline: #E7E5E4;
+      --border-dashed: #D6D3D1;
+      --ink-primary: #292524;
+      --ink-secondary: #57534E;
+      --ink-muted: #78716C;
+      --accent-orange: #F97316;
+      --accent-orange-strong: #C2410C;
+      --accent-orange-hover: #9A3412;
+      --accent-emerald: #10B981;
+      --accent-emerald-ink: #065F46;
+      --accent-yellow: #FACC15;
+      --accent-yellow-border: #CA8A04;
+      --accent-yellow-ink: #292524;
+      --shadow-card: 0 2px 6px rgba(41, 37, 36, 0.04), 0 12px 28px -12px rgba(41, 37, 36, 0.09);
+      --shadow-card-hover: 0 6px 14px rgba(41, 37, 36, 0.07), 0 18px 34px -14px rgba(41, 37, 36, 0.14);
+      --shadow-stamp: 0 1px 0 rgba(202, 138, 4, 0.35), 0 2px 4px rgba(41, 37, 36, 0.08);
+    }
+
+    html.dark {
+      --bg-canvas: #1C1917;
+      --bg-dot: rgba(214, 211, 209, 0.07);
+      --bg-surface: #292524;
+      --bg-header: rgba(28, 25, 23, 0.88);
+      --bg-paper: #221F1D;
+      --bg-peach: #3B2618;
+      --bg-butter: #3A3217;
+      --bg-mint: #123128;
+      --border-hairline: #3F3935;
+      --border-dashed: #57534E;
+      --ink-primary: #F5F0E8;
+      --ink-secondary: #D6D3D1;
+      --ink-muted: #A8A29E;
+      --accent-orange: #FB923C;
+      --accent-orange-strong: #EA580C;
+      --accent-orange-hover: #C2410C;
+      --accent-emerald: #34D399;
+      --accent-emerald-ink: #A7F3D0;
+      --accent-yellow: #FACC15;
+      --accent-yellow-border: #EAB308;
+      --accent-yellow-ink: #1C1917;
+      --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.25), 0 12px 28px -12px rgba(0, 0, 0, 0.45);
+      --shadow-card-hover: 0 8px 18px rgba(0, 0, 0, 0.35), 0 20px 36px -14px rgba(0, 0, 0, 0.55);
+      --shadow-stamp: 0 1px 0 rgba(234, 179, 8, 0.3), 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+      background-size: 22px 22px;
+      color: var(--ink-primary);
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+                  color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    html.dark body {
+      letter-spacing: 0.005em;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tactile Paper-Craft Card */
+    .ticket-card {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 20px;
+      box-shadow: var(--shadow-card);
+      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                  box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 200ms ease,
+                  border-color 180ms ease;
+    }
+
+    .ticket-card:hover {
+      box-shadow: var(--shadow-card-hover);
+      transform: translateY(-2px);
+    }
+
+    .ticket-card.removing {
+      opacity: 0;
+      transform: scale(0.96) translateY(-6px);
+      pointer-events: none;
+    }
+
+    /* Perforated Tear Line with Semicircular Ticket Punch-Out Notches */
+    .ticket-perforation {
+      position: relative;
+      border-top: 1.5px dashed var(--border-dashed);
+      margin: 0 -1.25rem;
+    }
+
+    .ticket-perforation::before,
+    .ticket-perforation::after {
+      content: '';
+      position: absolute;
+      top: -9px;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      z-index: 2;
+    }
+
+    .ticket-perforation::before {
+      left: -9px;
+    }
+
+    .ticket-perforation::after {
+      right: -9px;
+    }
+
+    /* Clean subtle inner dashed divider (without side punch-outs) */
+    .dashed-divider {
+      border-top: 1px dashed var(--border-dashed);
+    }
+
+    /* Rubber-Stamp Token Badge */
+    .token-stamp {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.25rem 0.65rem;
+      border-radius: 10px;
+      background-color: var(--accent-yellow);
+      color: var(--accent-yellow-ink);
+      border: 1px dashed var(--accent-yellow-border);
+      box-shadow: var(--shadow-stamp);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.9375rem;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Surface helpers */
+    .desk-header {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-hairline);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .desk-panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .tonal-paper {
+      background-color: var(--bg-paper);
+    }
+
+    .tonal-peach {
+      background-color: var(--bg-peach);
+    }
+
+    .tonal-butter {
+      background-color: var(--bg-butter);
+    }
+
+    .tonal-mint {
+      background-color: var(--bg-mint);
+    }
+
+    .text-ink {
+      color: var(--ink-primary);
+    }
+
+    .text-ink-secondary {
+      color: var(--ink-secondary);
+    }
+
+    .text-ink-muted {
+      color: var(--ink-muted);
+    }
+
+    .border-hairline {
+      border-color: var(--border-hairline);
+    }
+
+    /* Tactile Keypad Buttons */
+    .keypad-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 56px;
+      border-radius: 14px;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-hairline);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.25rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
+                  background-color 140ms ease,
+                  border-color 140ms ease;
+    }
+
+    .keypad-btn:hover {
+      border-color: var(--accent-orange);
+      background-color: var(--bg-peach);
+    }
+
+    .keypad-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Focus rings for keyboard accessibility */
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent-orange);
+      outline-offset: 2px;
+    }
+
+    /* Primary Terracotta CTA (high contrast white on deep terracotta) */
+    .btn-primary {
+      background-color: var(--accent-orange-strong);
+      color: #FFFFFF;
+      border: 1px solid transparent;
+      transition: background-color 160ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-orange-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    /* Soft Outline / Stone Button */
+    .btn-stone {
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-hairline);
+      transition: background-color 160ms ease, border-color 160ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-stone:hover {
+      background-color: var(--bg-paper);
+      border-color: var(--border-dashed);
+    }
+
+    .btn-stone:active {
+      transform: scale(0.98);
+    }
+
+    /* Emerald Print Complete Action */
+    .btn-emerald {
+      background-color: var(--bg-mint);
+      color: var(--accent-emerald-ink);
+      border: 1px solid rgba(16, 185, 129, 0.32);
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-emerald:hover {
+      background-color: #047857;
+      border-color: #047857;
+      color: #FFFFFF;
+    }
+
+    html.dark .btn-emerald:hover {
+      background-color: #10B981;
+      border-color: #10B981;
+      color: #06281E;
+    }
+
+    /* Subtle Remove Hover */
+    .btn-remove {
+      background-color: transparent;
+      color: var(--ink-muted);
+      border: 1px solid transparent;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+
+    .btn-remove:hover {
+      background-color: #FEF2F2;
+      color: #B91C1C;
+      border-color: #FECACA;
+    }
+
+    html.dark .btn-remove:hover {
+      background-color: #3F1B1B;
+      color: #FCA5A5;
+      border-color: #7F1D1D;
+    }
+
+    /* Wrong PIN shake animation */
+    @keyframes stampShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-8px); }
+      36% { transform: translateX(7px); }
+      54% { transform: translateX(-5px); }
+      72% { transform: translateX(4px); }
+      88% { transform: translateX(-2px); }
+    }
+
+    .shake {
+      animation: stampShake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    /* Subtle refresh spin */
+    @keyframes spinOnce {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .spin-once {
+      animation: spinOnce 550ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Gentle ticket entrance */
+    @keyframes ticketSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .ticket-enter {
+      animation: ticketSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Toast slide-up */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    .toast-enter {
+      animation: toastIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Dialog fade */
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.97) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-enter {
+      animation: modalFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Segmented Sort Control */
+    .sort-track {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 12px;
+      background-color: var(--bg-paper);
+      border: 1px solid var(--border-hairline);
+      gap: 4px;
+    }
+
+    .sort-btn {
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .sort-btn:hover {
+      color: var(--ink-primary);
+    }
+
+    .sort-btn[aria-pressed="true"] {
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      border-color: var(--border-hairline);
+      box-shadow: 0 1px 3px rgba(41, 37, 36, 0.08);
+    }
+
+    html.dark .sort-btn[aria-pressed="true"] {
+      background-color: #3A3430;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Respect reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- =====================================================================
+       1. 4-DIGIT PIN GATE SCREEN (Tactile Desk Stamp Pad)
+       ===================================================================== -->
+  <section
+    id="pin-gate"
+    class="flex-1 flex flex-col items-center justify-center px-4 py-10"
+    aria-label="Desk PIN Lock Screen"
+  >
+    <div id="pin-card" class="desk-panel w-full max-w-[390px] p-7 sm:p-8">
+      <!-- Brand Stamp Mark -->
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl tonal-peach border border-hairline flex items-center justify-center mb-4">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9V3h12v6" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="7" rx="1" />
+            <circle cx="17.5" cy="11.5" r="0.75" fill="#C2410C" stroke="none" />
+          </svg>
+        </div>
+        <h1 class="text-xl font-extrabold tracking-tight text-ink">MANUU Print</h1>
+        <p class="text-sm text-ink-muted mt-1">Shopkeeper Desk · Enter 4-digit PIN</p>
+      </div>
+
+      <div class="dashed-divider mb-6"></div>
+
+      <!-- 4-Digit Perforated Stamp Slots -->
+      <div
+        id="pin-slots"
+        class="flex items-center justify-center gap-3.5 mb-2"
+        role="group"
+        aria-label="Entered PIN digits"
+      >
+        <div class="pin-slot w-12 h-14 rounded-xl tonal-paper border border-hairline flex items-center justify-center font-mono text-2xl font-bold text-ink transition-all"></div>
+        <div class="pin-slot w-12 h-14 rounded-xl tonal-paper border border-hairline flex items-center justify-center font-mono text-2xl font-bold text-ink transition-all"></div>
+        <div class="pin-slot w-12 h-14 rounded-xl tonal-paper border border-hairline flex items-center justify-center font-mono text-2xl font-bold text-ink transition-all"></div>
+        <div class="pin-slot w-12 h-14 rounded-xl tonal-paper border border-hairline flex items-center justify-center font-mono text-2xl font-bold text-ink transition-all"></div>
+      </div>
+
+      <p id="pin-error" role="alert" class="min-h-[20px] text-center text-xs font-semibold text-red-700 dark:text-red-400 mb-4"></p>
+
+      <!-- Tactile 3x4 Desk Keypad -->
+      <div class="grid grid-cols-3 gap-2.5" role="group" aria-label="PIN Keypad">
+        <button type="button" class="keypad-btn" data-digit="1" aria-label="Digit 1">1</button>
+        <button type="button" class="keypad-btn" data-digit="2" aria-label="Digit 2">2</button>
+        <button type="button" class="keypad-btn" data-digit="3" aria-label="Digit 3">3</button>
+        <button type="button" class="keypad-btn" data-digit="4" aria-label="Digit 4">4</button>
+        <button type="button" class="keypad-btn" data-digit="5" aria-label="Digit 5">5</button>
+        <button type="button" class="keypad-btn" data-digit="6" aria-label="Digit 6">6</button>
+        <button type="button" class="keypad-btn" data-digit="7" aria-label="Digit 7">7</button>
+        <button type="button" class="keypad-btn" data-digit="8" aria-label="Digit 8">8</button>
+        <button type="button" class="keypad-btn" data-digit="9" aria-label="Digit 9">9</button>
+        <button type="button" id="pin-clear-btn" class="keypad-btn text-xs font-sans font-semibold text-ink-muted" aria-label="Clear PIN">Clear</button>
+        <button type="button" class="keypad-btn" data-digit="0" aria-label="Digit 0">0</button>
+        <button type="button" id="pin-backspace-btn" class="keypad-btn" aria-label="Backspace">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
+            <line x1="18" y1="9" x2="12" y2="15" />
+            <line x1="12" y1="9" x2="18" y2="15" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-6 flex items-center justify-between text-xs text-ink-muted">
+        <span>Stays unlocked for this tab</span>
+        <button type="button" id="pin-theme-btn" class="underline underline-offset-4 hover:text-ink transition-colors cursor-pointer">
+          Toggle theme
+        </button>
+      </div>
+    </div>
+
+    <!-- Subtle Watermark on Gate -->
+    <footer class="mt-8 text-center text-xs text-ink-muted">
+      <span>Maulana Azad National Urdu University</span>
+      <span class="mx-2" aria-hidden="true">·</span>
+      <a
+        href="https://www.linkedin.com/in/sohaib-rashid-msr/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="font-mono font-semibold tracking-wider hover:text-ink transition-colors"
+      >MSR</a>
+    </footer>
+  </section>
+
+  <!-- =====================================================================
+       2. MAIN SHOPKEEPER DASHBOARD SHELL
+       ===================================================================== -->
+  <div id="dashboard" class="hidden flex-1 flex flex-col min-h-screen">
+
+    <!-- Top Header Bar (Desktop Optimized) -->
+    <header class="desk-header sticky top-0 z-30">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand Wordmark -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl tonal-peach border border-hairline flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9V3h12v6" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="7" rx="1" />
+            </svg>
+          </div>
+          <div class="flex items-center gap-3 min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-ink whitespace-nowrap truncate">
+              MANUU Print — Shopkeeper Desk
+            </h1>
+            <!-- Live Realtime Connection Status Pill (requested by spec) -->
+            <span
+              id="conn-pill"
+              class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-hairline tonal-paper text-ink-secondary whitespace-nowrap shrink-0"
+              aria-live="polite"
+            >
+              <span id="conn-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span>
+              <span id="conn-label">Connecting</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Refresh -->
+          <button
+            type="button"
+            id="refresh-btn"
+            class="btn-stone inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
+            aria-label="Refresh print queue"
+          >
+            <svg id="refresh-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span class="hidden md:inline">Refresh</span>
+          </button>
+
+          <!-- Audio Chime Toggle -->
+          <button
+            type="button"
+            id="audio-toggle-btn"
+            class="btn-stone inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
+            aria-label="Toggle incoming job chime"
+            aria-pressed="true"
+            title="Desk bell chime on new jobs"
+          >
+            <svg id="audio-icon-on" class="w-4 h-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <svg id="audio-icon-off" class="w-4 h-4 hidden text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              <path d="M18.63 13A17.89 17.89 0 0 1 18 8" />
+              <path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14" />
+              <path d="M18 8a6 6 0 0 0-9.33-5" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </svg>
+            <span id="audio-label" class="hidden md:inline">Chime On</span>
+          </button>
+
+          <!-- Theme Toggle (Warm Cream / Warm Dark) -->
+          <button
+            type="button"
+            id="theme-toggle-btn"
+            class="btn-stone inline-flex items-center justify-center w-9 h-9 rounded-xl cursor-pointer shrink-0"
+            aria-label="Switch color theme"
+            title="Toggle Warm Cream / Warm Dark"
+          >
+            <svg id="theme-icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <svg id="theme-icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5" />
+              <line x1="12" y1="1" x2="12" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="23" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+              <line x1="1" y1="12" x2="3" y2="12" />
+              <line x1="21" y1="12" x2="23" y2="12" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+            </svg>
+          </button>
+
+          <!-- Settings -->
+          <button
+            type="button"
+            id="settings-btn"
+            class="btn-stone inline-flex items-center justify-center w-9 h-9 rounded-xl cursor-pointer shrink-0"
+            aria-label="Open settings"
+            title="Settings (PIN & Chime)"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+
+          <!-- Lock -->
+          <button
+            type="button"
+            id="lock-btn"
+            class="btn-stone inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
+            aria-label="Lock dashboard"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span class="hidden sm:inline">Lock</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Desk Workspace -->
+    <main class="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+      <!-- Optional Setup / Demo Preview Strip (only visible when Supabase isn't configured OR Demo Mode is active) -->
+      <div
+        id="mode-banner"
+        class="hidden mb-5 px-4 py-3 rounded-2xl tonal-butter border border-amber-300/60 dark:border-amber-700/50 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div class="flex items-start sm:items-center gap-2.5 text-sm text-ink">
+          <svg class="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 text-amber-700 dark:text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span id="mode-banner-text" class="text-xs sm:text-sm font-medium"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="banner-demo-btn"
+            class="hidden btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+          >
+            Exit Preview
+          </button>
+          <button
+            type="button"
+            id="banner-simulate-btn"
+            class="hidden btn-stone px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+          >
+            Simulate Incoming Job
+          </button>
+        </div>
+      </div>
+
+      <!-- Queue Toolbar: Quick Counters + Prominent Sort Segmented Control -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+        <!-- Quick Counters -->
+        <div class="flex items-center flex-wrap gap-6">
+          <div class="flex items-baseline gap-2.5">
+            <span id="count-waiting" class="font-mono text-3xl font-bold text-ink tabular-nums leading-none" data-testid="waiting-count">0</span>
+            <span class="text-sm font-medium text-ink-muted">Waiting Jobs</span>
+          </div>
+          <div class="h-6 w-px bg-[var(--border-hairline)]" aria-hidden="true"></div>
+          <div class="flex items-baseline gap-2.5">
+            <span id="count-at-shop" class="font-mono text-3xl font-bold tabular-nums leading-none text-emerald-700 dark:text-emerald-400" data-testid="at-shop-count">0</span>
+            <span class="text-sm font-medium text-ink-muted">At Shop Now</span>
+          </div>
+          <!-- Mobile connection label -->
+          <span class="sm:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+            <span id="conn-dot-mobile" class="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true"></span>
+            <span id="conn-label-mobile">Connecting</span>
+          </span>
+        </div>
+
+        <!-- Prominent Segmented Sort Toggle -->
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="text-xs font-semibold text-ink-muted">Sort Queue</span>
+          <div class="sort-track" role="group" aria-label="Sort print queue">
+            <button
+              type="button"
+              id="sort-fifo-btn"
+              class="sort-btn"
+              aria-pressed="true"
+              data-sort="fifo"
+            >
+              Time Order (FIFO)
+            </button>
+            <button
+              type="button"
+              id="sort-location-btn"
+              class="sort-btn"
+              aria-pressed="false"
+              data-sort="location"
+            >
+              Location Priority
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error Notice (only shown if a real Supabase fetch fails) -->
+      <div
+        id="error-banner"
+        role="alert"
+        class="hidden mb-5 px-4 py-3 rounded-2xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/60 text-red-900 dark:text-red-200 text-sm flex items-center justify-between gap-3"
+      >
+        <span id="error-banner-text"></span>
+        <button type="button" id="error-retry-btn" class="underline font-semibold whitespace-nowrap cursor-pointer">Retry</button>
+      </div>
+
+      <!-- Loading Skeletons -->
+      <div id="loading-grid" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" aria-label="Loading print jobs">
+        <div class="desk-panel p-5 h-[340px] animate-pulse">
+          <div class="flex justify-between mb-4">
+            <div class="h-8 w-20 rounded-lg tonal-paper"></div>
+            <div class="h-7 w-28 rounded-full tonal-paper"></div>
+          </div>
+          <div class="h-5 w-44 rounded tonal-paper mb-2"></div>
+          <div class="h-3.5 w-32 rounded tonal-paper mb-5"></div>
+          <div class="dashed-divider mb-5"></div>
+          <div class="h-14 w-full rounded-xl tonal-paper mb-4"></div>
+          <div class="grid grid-cols-2 gap-3 mb-5">
+            <div class="h-9 rounded tonal-paper"></div>
+            <div class="h-9 rounded tonal-paper"></div>
+            <div class="h-9 rounded tonal-paper"></div>
+            <div class="h-9 rounded tonal-paper"></div>
+          </div>
+          <div class="h-10 w-full rounded-xl tonal-paper"></div>
+        </div>
+        <div class="desk-panel p-5 h-[340px] animate-pulse hidden md:block">
+          <div class="flex justify-between mb-4">
+            <div class="h-8 w-20 rounded-lg tonal-paper"></div>
+            <div class="h-7 w-28 rounded-full tonal-paper"></div>
+          </div>
+          <div class="h-5 w-40 rounded tonal-paper mb-2"></div>
+          <div class="h-3.5 w-28 rounded tonal-paper mb-5"></div>
+          <div class="dashed-divider mb-5"></div>
+          <div class="h-14 w-full rounded-xl tonal-paper mb-4"></div>
+          <div class="grid grid-cols-2 gap-3 mb-5">
+            <div class="h-9 rounded tonal-paper"></div>
+            <div class="h-9 rounded tonal-paper"></div>
+            <div class="h-9 rounded tonal-paper"></div>
+            <div class="h-9 rounded tonal-paper"></div>
+          </div>
+          <div class="h-10 w-full rounded-xl tonal-paper"></div>
+        </div>
+      </div>
+
+      <!-- Active Job Queue Grid -->
+      <section
+        id="job-grid"
+        class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
+        aria-label="Active Print Job Queue"
+        data-testid="job-grid"
+      ></section>
+
+      <!-- Empty Queue State -->
+      <section
+        id="empty-state"
+        class="hidden desk-panel max-w-xl mx-auto my-12 px-6 py-12 text-center"
+        aria-live="polite"
+      >
+        <div class="w-20 h-20 mx-auto mb-5 rounded-3xl tonal-paper border border-hairline flex items-center justify-center">
+          <svg class="w-10 h-10 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9V3h12v6" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="7" rx="1" />
+            <line x1="9" y1="17.5" x2="15" y2="17.5" stroke-dasharray="2 2" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold text-ink mb-2">No active print jobs right now</h2>
+        <p class="text-sm text-ink-muted max-w-md mx-auto leading-relaxed">
+          Waiting for students to upload from the MANUU Print app. Incoming jobs appear here automatically and auto-hide after 1 hour.
+        </p>
+        <div class="mt-6 flex items-center justify-center flex-wrap gap-2.5">
+          <button
+            type="button"
+            id="empty-refresh-btn"
+            class="btn-stone px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          >
+            Check for New Jobs
+          </button>
+          <button
+            type="button"
+            id="empty-demo-btn"
+            class="hidden btn-primary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          >
+            Preview Demo Tickets
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Subtle Desk Footer Watermark -->
+    <footer class="mt-auto border-t border-hairline py-4 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+        <span>MANUU Print — Shopkeeper Desk · Maulana Azad National Urdu University</span>
+        <a
+          href="https://www.linkedin.com/in/sohaib-rashid-msr/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-mono font-semibold tracking-widest hover:text-ink transition-colors"
+          title="Built by MSR"
+        >MSR</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =====================================================================
+       3. SETTINGS MODAL (Change PIN, Supabase Override, Audio Test, Sort)
+       ===================================================================== -->
+  <div
+    id="settings-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-modal-title"
+  >
+    <div class="modal-enter desk-panel w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 sm:p-7">
+      <div class="flex items-center justify-between gap-4 mb-5">
+        <div>
+          <h2 id="settings-modal-title" class="text-lg font-extrabold text-ink">Desk Settings</h2>
+          <p class="text-xs text-ink-muted mt-0.5">Saved locally in this browser</p>
+        </div>
+        <button
+          type="button"
+          id="settings-close-btn"
+          class="btn-stone w-9 h-9 rounded-xl inline-flex items-center justify-center cursor-pointer"
+          aria-label="Close settings"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Change 4-Digit PIN -->
+      <form id="pin-change-form" class="space-y-3" novalidate>
+        <h3 class="text-sm font-bold text-ink">Change Shopkeeper PIN</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="current-pin-input" class="block text-xs font-medium text-ink-muted mb-1">Current PIN</label>
+            <input
+              id="current-pin-input"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="off"
+              placeholder="••••"
+              class="w-full px-3 py-2 rounded-xl tonal-paper border border-hairline font-mono text-sm text-ink tracking-widest"
+            />
+          </div>
+          <div>
+            <label for="new-pin-input" class="block text-xs font-medium text-ink-muted mb-1">New PIN</label>
+            <input
+              id="new-pin-input"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="new-password"
+              placeholder="4 digits"
+              class="w-full px-3 py-2 rounded-xl tonal-paper border border-hairline font-mono text-sm text-ink tracking-widest"
+            />
+          </div>
+          <div>
+            <label for="confirm-pin-input" class="block text-xs font-medium text-ink-muted mb-1">Confirm PIN</label>
+            <input
+              id="confirm-pin-input"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="new-password"
+              placeholder="4 digits"
+              class="w-full px-3 py-2 rounded-xl tonal-paper border border-hairline font-mono text-sm text-ink tracking-widest"
+            />
+          </div>
+        </div>
+        <p id="pin-change-msg" role="status" class="hidden text-xs font-semibold"></p>
+        <div class="flex justify-end pt-1">
+          <button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer">
+            Update PIN
+          </button>
+        </div>
+      </form>
+
+      <div class="dashed-divider my-6"></div>
+
+      <!-- Desk Bell Audio Test -->
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h3 class="text-sm font-bold text-ink">Incoming Job Bell</h3>
+          <p class="text-xs text-ink-muted mt-0.5">Gentle synthesized counter chime for new waiting jobs</p>
+        </div>
+        <button
+          type="button"
+          id="test-chime-btn"
+          class="btn-stone px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
+        >
+          Test Chime
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       4. REMOVE CONFIRMATION MODAL (No window.confirm!)
+       ===================================================================== -->
+  <div
+    id="remove-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="remove-modal-title"
+  >
+    <div class="modal-enter desk-panel w-full max-w-md p-6">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 id="remove-modal-title" class="text-base font-extrabold text-ink">Remove print ticket?</h2>
+        <span id="remove-modal-token" class="token-stamp text-xs"></span>
+      </div>
+      <p class="text-sm text-ink-muted leading-relaxed mb-5">
+        This hides <strong id="remove-modal-file" class="text-ink font-semibold"></strong> from the shop queue (<span class="font-mono text-xs">shop_visible = false</span>). The student upload itself stays intact in storage.
+      </p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button type="button" id="remove-cancel-btn" class="btn-stone px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer">
+          Cancel
+        </button>
+        <button
+          type="button"
+          id="remove-confirm-btn"
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-700 hover:bg-red-800 text-white cursor-pointer transition-colors"
+        >
+          Remove from Queue
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       5. TOAST NOTIFICATION
+       ===================================================================== -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#292524] dark:bg-[#F5F0E8] text-[#FFFBF5] dark:text-[#1C1917] text-xs font-semibold shadow-lg whitespace-nowrap"
+  ></div>
+
+  <!-- =====================================================================
+       APPLICATION SCRIPT — Pure Vanilla JS (Zero Build Step Required)
+       ===================================================================== -->
+  <script>
+    /* =====================================================================
+       CONFIGURATION — MANUU Print Supabase credentials
+       ===================================================================== */
+    const SUPABASE_URL = "https://zkqomohqwqemtdhkqdlt.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcW9tb2hxd3FlbXRkaGtxZGx0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2NTIxMzksImV4cCI6MjExNDIyODEzOX0.aYzUkEQmgw4JmElLgRlSldaPdptpJZJs8oHPctditBs";
+    const SHOPKEEPER_PIN = "2296";                      // Default 4-digit PIN (changeable in Settings)
+    const JOBS_TABLE = "print_jobs";                    // public.print_jobs
+    const STORAGE_BUCKET = "print-files";               // Storage bucket holding student PDFs & photos
+    const QUEUE_TTL_MS = 60 * 60 * 1000;                // 1-hour auto-hide window for progress bar
+
+    /* Storage keys */
+    const STORAGE_KEYS = {
+      pin: "manuu_desk_pin",
+      unlocked: "manuu_desk_unlocked",
+      theme: "manuu_desk_theme",
+      audio: "manuu_desk_audio",
+      sort: "manuu_desk_sort",
+    };
+
+    /* =====================================================================
+       PURE LOGIC HELPERS (Testable in isolation without DOM)
+       ===================================================================== */
+
+    /** Checks whether a Supabase URL/Key pair looks configured (not placeholders). */
+    function isSupabaseConfigured(url, key) {
+      if (!url || !key) return false;
+      const u = String(url).trim();
+      const k = String(key).trim();
+      if (!u || !k) return false;
+      if (u.includes("YOUR_SUPABASE") || k.includes("YOUR_SUPABASE")) return false;
+      try {
+        const parsed = new URL(u);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
+    }
+
+    /** Validates external file URLs so only http: and https: can be opened or downloaded. */
+    function safeHttpUrl(rawUrl) {
+      if (!rawUrl || typeof rawUrl !== "string") return null;
+      try {
+        const parsed = new URL(rawUrl.trim());
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return parsed.href;
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** Validates a 4-digit numeric PIN string. */
+    function isValidPin(value) {
+      return /^\d{4}$/.test(String(value || ""));
+    }
+
+    /** Normalizes a job row's location status for sorting and badges. */
+    function normalizeLocationStatus(raw) {
+      const val = String(raw || "UNKNOWN").trim().toUpperCase();
+      if (val === "AT_LOCATION" || val === "AT_SHOP" || val === "HERE") return "AT_LOCATION";
+      if (val === "NOT_AT_LOCATION" || val === "REMOTE" || val === "AWAY") return "NOT_AT_LOCATION";
+      return "UNKNOWN";
+    }
+
+    /** Returns true if job should currently appear in the shopkeeper queue. */
+    function isJobActive(job, nowMs) {
+      if (!job) return false;
+      if (job.shop_visible === false) return false;
+      if (!job.expires_at_shop) return true;
+      const expMs = new Date(job.expires_at_shop).getTime();
+      if (Number.isNaN(expMs)) return false;
+      return expMs > nowMs;
+    }
+
+    /**
+     * Sorts jobs according to active desk mode:
+     *  - 'fifo': oldest created_at first
+     *  - 'location': AT_LOCATION first (FIFO within group), then NOT_AT_LOCATION / UNKNOWN (FIFO within group)
+     */
+    function sortJobs(jobs, mode) {
+      const list = Array.isArray(jobs) ? jobs.slice() : [];
+      return list.sort((a, b) => {
+        if (mode === "location") {
+          const aAt = normalizeLocationStatus(a.location_status) === "AT_LOCATION" ? 0 : 1;
+          const bAt = normalizeLocationStatus(b.location_status) === "AT_LOCATION" ? 0 : 1;
+          if (aAt !== bAt) return aAt - bAt;
+        }
+        const aTime = new Date(a.created_at || 0).getTime() || 0;
+        const bTime = new Date(b.created_at || 0).getTime() || 0;
+        return aTime - bTime;
+      });
+    }
+
+    /** Formats remaining milliseconds into MM:SS left (or 00:00). */
+    function formatCountdown(remainingMs) {
+      if (!Number.isFinite(remainingMs) || remainingMs <= 0) return "00:00";
+      const totalSeconds = Math.ceil(remainingMs / 1000);
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    /** Formats byte size into human-readable B / KB / MB. */
+    function formatFileSize(bytes) {
+      if (typeof bytes === "string" && /[a-zA-Z]/.test(bytes)) return bytes.trim();
+      const num = Number(bytes);
+      if (!Number.isFinite(num) || num <= 0) return "—";
+      if (num < 1024) return `${Math.round(num)} B`;
+      if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+      return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    /** Formats estimated print cost in INR (₹). */
+    function formatCost(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num) || num < 0) return "₹0";
+      return Number.isInteger(num) ? `₹${num}` : `₹${num.toFixed(2)}`;
+    }
+
+    /** Formats distance in meters into compact string ("12m", "1.4km"). */
+    function formatDistance(meters) {
+      if (meters === null || meters === undefined || meters === "") return "";
+      const num = Number(meters);
+      if (!Number.isFinite(num) || num < 0) return "";
+      if (num >= 1000) return `${(num / 1000).toFixed(1)}km`;
+      return `${Math.round(num)}m`;
+    }
+
+    /** Ensures token string always displays cleanly as "#M-101". */
+    function formatToken(job) {
+      const raw = job.token_code ?? job.token_number ?? job.token ?? "";
+      const str = String(raw).trim();
+      if (!str) return "#M-000";
+      return str.startsWith("#") ? str : `#${str}`;
+    }
+
+    /** Formats upload timestamp into local clock time (e.g. "12:14 PM"). */
+    function formatUploadTime(isoStr) {
+      const date = new Date(isoStr);
+      if (Number.isNaN(date.getTime())) return "Just now";
+      return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+
+    /** Formats relative elapsed time since upload ("4m ago", "just now"). */
+    function formatRelativeAge(isoStr, nowMs) {
+      const date = new Date(isoStr);
+      if (Number.isNaN(date.getTime())) return "";
+      const diffSec = Math.max(0, Math.floor((nowMs - date.getTime()) / 1000));
+      if (diffSec < 45) return "just now";
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      return `${diffHr}h ago`;
+    }
+
+    /** Resolves print specs cleanly across minor schema variations. */
+    function extractSpecs(job) {
+      const rawColor = String(job.color_mode ?? (job.is_color ? "COLOR" : "BW")).toUpperCase();
+      const isColor = rawColor === "COLOR" || rawColor === "COLOUR" || rawColor === "RGB" || job.is_color === true;
+
+      const copiesNum = Math.max(1, Number(job.copies) || 1);
+      const pageRange = String(job.page_range || job.pages || "All pages").trim() || "All pages";
+
+      const rawSides = String(job.sides ?? job.print_sides ?? "").toUpperCase();
+      const isDouble =
+        rawSides.includes("DOUBLE") ||
+        rawSides.includes("DUPLEX") ||
+        rawSides.includes("BOTH") ||
+        job.is_double_sided === true ||
+        job.duplex === true;
+
+      const rawType = String(job.file_type || "").toUpperCase();
+      const fileName = String(job.file_name || "document.pdf");
+      const isPhoto =
+        rawType === "PHOTO" ||
+        rawType === "IMAGE" ||
+        /\.(png|jpe?g|webp|gif|bmp)$/i.test(fileName);
+
+      return {
+        isColor,
+        colorLabel: isColor ? "Color" : "B&W",
+        copies: copiesNum,
+        copiesLabel: copiesNum === 1 ? "1 copy" : `${copiesNum} copies`,
+        pageRange,
+        isDouble,
+        sidesLabel: isDouble ? "Double-sided" : "Single-sided",
+        fileTypeLabel: isPhoto ? "PHOTO" : "PDF",
+        isPhoto,
+      };
+    }
+
+    /** Builds the Supabase RPC payload for public.record_job_printed. */
+    function buildRecordJobPrintedPayload(job) {
+      const pageCount = Math.max(0, Number(job?.page_count) || 0);
+      const copies = Math.max(1, Number(job?.copies) || 1);
+      const totalPages = pageCount * copies;
+      const rawCost = job?.estimated_cost ?? job?.total_cost ?? job?.price ?? 0;
+      const parsedCost = Number(rawCost);
+      const estimatedCost = Number.isFinite(parsedCost) && parsedCost >= 0 ? parsedCost : 0;
+
+      return {
+        p_job_id: job?.id,
+        p_total_pages: totalPages,
+        p_estimated_cost: estimatedCost,
+      };
+    }
+
+    /* =====================================================================
+       APPLICATION STATE
+       ===================================================================== */
+    const state = {
+      pinBuffer: "",
+      sortMode: localStorage.getItem(STORAGE_KEYS.sort) === "location" ? "location" : "fifo",
+      audioEnabled: localStorage.getItem(STORAGE_KEYS.audio) !== "false",
+      theme: localStorage.getItem(STORAGE_KEYS.theme) === "dark" ? "dark" : "light",
+      jobs: [],
+      demoMode: false,
+      demoCounter: 105,
+      supabaseClient: null,
+      realtimeChannel: null,
+      connectionStatus: "idle", // 'live' | 'reconnecting' | 'offline' | 'unconfigured' | 'demo'
+      pendingRemoveJob: null,
+      knownJobIds: new Set(),
+      tickerId: null,
+      audioCtx: null,
+      toastTimer: null,
+      isSyncing: false,
+    };
+
+    /* =====================================================================
+       DOM REFERENCES
+       ===================================================================== */
+    const dom = {
+      pinGate: document.getElementById("pin-gate"),
+      pinCard: document.getElementById("pin-card"),
+      pinSlots: Array.from(document.querySelectorAll(".pin-slot")),
+      pinError: document.getElementById("pin-error"),
+      pinClearBtn: document.getElementById("pin-clear-btn"),
+      pinBackspaceBtn: document.getElementById("pin-backspace-btn"),
+      pinThemeBtn: document.getElementById("pin-theme-btn"),
+      dashboard: document.getElementById("dashboard"),
+      connDot: document.getElementById("conn-dot"),
+      connLabel: document.getElementById("conn-label"),
+      connDotMobile: document.getElementById("conn-dot-mobile"),
+      connLabelMobile: document.getElementById("conn-label-mobile"),
+      refreshBtn: document.getElementById("refresh-btn"),
+      refreshIcon: document.getElementById("refresh-icon"),
+      audioToggleBtn: document.getElementById("audio-toggle-btn"),
+      audioIconOn: document.getElementById("audio-icon-on"),
+      audioIconOff: document.getElementById("audio-icon-off"),
+      audioLabel: document.getElementById("audio-label"),
+      themeToggleBtn: document.getElementById("theme-toggle-btn"),
+      themeIconMoon: document.getElementById("theme-icon-moon"),
+      themeIconSun: document.getElementById("theme-icon-sun"),
+      settingsBtn: document.getElementById("settings-btn"),
+      lockBtn: document.getElementById("lock-btn"),
+      modeBanner: document.getElementById("mode-banner"),
+      modeBannerText: document.getElementById("mode-banner-text"),
+      bannerDemoBtn: document.getElementById("banner-demo-btn"),
+      bannerSimulateBtn: document.getElementById("banner-simulate-btn"),
+      countWaiting: document.getElementById("count-waiting"),
+      countAtShop: document.getElementById("count-at-shop"),
+      sortFifoBtn: document.getElementById("sort-fifo-btn"),
+      sortLocationBtn: document.getElementById("sort-location-btn"),
+      errorBanner: document.getElementById("error-banner"),
+      errorBannerText: document.getElementById("error-banner-text"),
+      errorRetryBtn: document.getElementById("error-retry-btn"),
+      loadingGrid: document.getElementById("loading-grid"),
+      jobGrid: document.getElementById("job-grid"),
+      emptyState: document.getElementById("empty-state"),
+      emptyRefreshBtn: document.getElementById("empty-refresh-btn"),
+      emptyDemoBtn: document.getElementById("empty-demo-btn"),
+      settingsModal: document.getElementById("settings-modal"),
+      settingsCloseBtn: document.getElementById("settings-close-btn"),
+      pinChangeForm: document.getElementById("pin-change-form"),
+      currentPinInput: document.getElementById("current-pin-input"),
+      newPinInput: document.getElementById("new-pin-input"),
+      confirmPinInput: document.getElementById("confirm-pin-input"),
+      pinChangeMsg: document.getElementById("pin-change-msg"),
+      testChimeBtn: document.getElementById("test-chime-btn"),
+      removeModal: document.getElementById("remove-modal"),
+      removeModalToken: document.getElementById("remove-modal-token"),
+      removeModalFile: document.getElementById("remove-modal-file"),
+      removeCancelBtn: document.getElementById("remove-cancel-btn"),
+      removeConfirmBtn: document.getElementById("remove-confirm-btn"),
+      toast: document.getElementById("toast"),
+    };
+
+    /* =====================================================================
+       CONFIG & PERSISTENCE HELPERS
+       ===================================================================== */
+    function getActivePin() {
+      const saved = localStorage.getItem(STORAGE_KEYS.pin);
+      return isValidPin(saved) ? saved : SHOPKEEPER_PIN;
+    }
+
+    function showToast(message) {
+      dom.toast.textContent = message;
+      dom.toast.classList.remove("hidden", "toast-enter");
+      void dom.toast.offsetWidth;
+      dom.toast.classList.add("toast-enter");
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        dom.toast.classList.add("hidden");
+      }, 2800);
+    }
+
+    /* =====================================================================
+       THEME (Warm Cream Light default / Warm Charcoal Dark)
+       ===================================================================== */
+    function applyTheme(theme) {
+      state.theme = theme === "dark" ? "dark" : "light";
+      document.documentElement.classList.toggle("dark", state.theme === "dark");
+      localStorage.setItem(STORAGE_KEYS.theme, state.theme);
+      dom.themeIconMoon.classList.toggle("hidden", state.theme === "dark");
+      dom.themeIconSun.classList.toggle("hidden", state.theme !== "dark");
+    }
+
+    /* =====================================================================
+       SYNTHESIZED DESK BELL (Web Audio API — zero external MP3 needed)
+       ===================================================================== */
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) state.audioCtx = new Ctx();
+      }
+      if (state.audioCtx && state.audioCtx.state === "suspended") {
+        state.audioCtx.resume().catch(() => {});
+      }
+      return state.audioCtx;
+    }
+
+    function playDeskBell(force = false) {
+      if (!force && !state.audioEnabled) return;
+      try {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Soft brass service bell harmonics: C6 + C7 + slight metallic shimmer
+        const partials = [
+          { freq: 1046.5, gain: 0.16, decay: 1.05 },
+          { freq: 2093.0, gain: 0.08, decay: 0.65 },
+          { freq: 3136.0, gain: 0.035, decay: 0.35 },
+        ];
+
+        partials.forEach((p) => {
+          const osc = ctx.createOscillator();
+          const amp = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(p.freq, now);
+          amp.gain.setValueAtTime(0.0001, now);
+          amp.gain.exponentialRampToValueAtTime(p.gain, now + 0.008);
+          amp.gain.exponentialRampToValueAtTime(0.0001, now + p.decay);
+          osc.connect(amp);
+          amp.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + p.decay + 0.05);
+        });
+      } catch {
+        // Ignore audio errors on restricted autoplay policies
+      }
+    }
+
+    function updateAudioUI() {
+      dom.audioToggleBtn.setAttribute("aria-pressed", String(state.audioEnabled));
+      dom.audioIconOn.classList.toggle("hidden", !state.audioEnabled);
+      dom.audioIconOff.classList.toggle("hidden", state.audioEnabled);
+      dom.audioLabel.textContent = state.audioEnabled ? "Chime On" : "Muted";
+    }
+
+    /* =====================================================================
+       CONNECTION STATUS PILL
+       ===================================================================== */
+    function setConnectionStatus(status, labelOverride) {
+      state.connectionStatus = status;
+      const meta = {
+        live: { color: "bg-emerald-500", text: "Live" },
+        reconnecting: { color: "bg-amber-500", text: "Reconnecting" },
+        offline: { color: "bg-red-500", text: "Offline" },
+        unconfigured: { color: "bg-amber-500", text: "Setup Needed" },
+        demo: { color: "bg-orange-500", text: "Demo Preview" },
+      }[status] || { color: "bg-stone-400", text: "Idle" };
+
+      const text = labelOverride || meta.text;
+      [dom.connDot, dom.connDotMobile].forEach((dot) => {
+        dot.className = `w-2 h-2 rounded-full shrink-0 ${meta.color}`;
+      });
+      dom.connLabel.textContent = text;
+      dom.connLabelMobile.textContent = text;
+    }
+
+    /* =====================================================================
+       4-DIGIT PIN GATE LOGIC
+       ===================================================================== */
+    function renderPinSlots() {
+      dom.pinSlots.forEach((slot, idx) => {
+        const filled = idx < state.pinBuffer.length;
+        slot.textContent = filled ? "●" : "";
+        slot.style.borderColor = filled ? "var(--accent-orange)" : "var(--border-hairline)";
+        slot.style.backgroundColor = filled ? "var(--bg-peach)" : "var(--bg-paper)";
+        slot.style.color = "var(--accent-orange-strong)";
+      });
+    }
+
+    function submitPin() {
+      if (state.pinBuffer.length !== 4) return;
+      if (state.pinBuffer === getActivePin()) {
+        dom.pinError.textContent = "";
+        sessionStorage.setItem(STORAGE_KEYS.unlocked, "true");
+        ensureAudioContext(); // Unlock audio on user gesture
+        unlockDashboard();
+      } else {
+        dom.pinError.textContent = "Incorrect PIN. Try again.";
+        dom.pinCard.classList.remove("shake");
+        void dom.pinCard.offsetWidth;
+        dom.pinCard.classList.add("shake");
+        state.pinBuffer = "";
+        renderPinSlots();
+      }
+    }
+
+    function pushPinDigit(digit) {
+      if (!/^\d$/.test(digit) || state.pinBuffer.length >= 4) return;
+      dom.pinError.textContent = "";
+      state.pinBuffer += digit;
+      renderPinSlots();
+      if (state.pinBuffer.length === 4) {
+        setTimeout(submitPin, 110);
+      }
+    }
+
+    function popPinDigit() {
+      dom.pinError.textContent = "";
+      state.pinBuffer = state.pinBuffer.slice(0, -1);
+      renderPinSlots();
+    }
+
+    function clearPin() {
+      dom.pinError.textContent = "";
+      state.pinBuffer = "";
+      renderPinSlots();
+    }
+
+    function lockDashboard() {
+      sessionStorage.removeItem(STORAGE_KEYS.unlocked);
+      state.pinBuffer = "";
+      renderPinSlots();
+      dom.pinError.textContent = "";
+      dom.dashboard.classList.add("hidden");
+      dom.pinGate.classList.remove("hidden");
+      closeModal(dom.settingsModal);
+      closeModal(dom.removeModal);
+      stopTicker();
+      teardownRealtime();
+    }
+
+    function unlockDashboard() {
+      dom.pinGate.classList.add("hidden");
+      dom.dashboard.classList.remove("hidden");
+      updateSortUI();
+      updateAudioUI();
+      startTicker();
+      bootDataLayer();
+    }
+
+    /* =====================================================================
+       SORT TOGGLE
+       ===================================================================== */
+    function updateSortUI() {
+      const isFifo = state.sortMode === "fifo";
+      dom.sortFifoBtn.setAttribute("aria-pressed", String(isFifo));
+      dom.sortLocationBtn.setAttribute("aria-pressed", String(!isFifo));
+    }
+
+    function setSortMode(mode) {
+      state.sortMode = mode === "location" ? "location" : "fifo";
+      localStorage.setItem(STORAGE_KEYS.sort, state.sortMode);
+      updateSortUI();
+      renderQueue();
+    }
+
+    /* =====================================================================
+       MODE BANNER (Setup / Demo Preview)
+       ===================================================================== */
+    function updateModeBanner() {
+      const configured = isSupabaseConfigured(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+      if (state.demoMode) {
+        dom.modeBanner.classList.remove("hidden");
+        dom.modeBannerText.textContent =
+          "Showing preview sample tickets so you can test sorting, timers, chimes, and actions.";
+        dom.bannerDemoBtn.classList.remove("hidden");
+        dom.bannerDemoBtn.textContent = "Exit Preview";
+        dom.bannerSimulateBtn.classList.remove("hidden");
+        dom.emptyDemoBtn.classList.add("hidden");
+        return;
+      }
+
+      if (!configured) {
+        dom.modeBanner.classList.remove("hidden");
+        dom.modeBannerText.textContent =
+          "Supabase credentials aren't set yet. Update SUPABASE_URL and SUPABASE_ANON_KEY at the top of index.html.";
+        dom.bannerDemoBtn.classList.add("hidden");
+        dom.bannerSimulateBtn.classList.add("hidden");
+        dom.emptyDemoBtn.classList.remove("hidden");
+        return;
+      }
+
+      dom.modeBanner.classList.add("hidden");
+      dom.emptyDemoBtn.classList.add("hidden");
+    }
+
+    function showError(msg) {
+      dom.errorBannerText.textContent = msg;
+      dom.errorBanner.classList.remove("hidden");
+    }
+
+    function hideError() {
+      dom.errorBanner.classList.add("hidden");
+    }
+
+    /* =====================================================================
+       SUPABASE CONNECTION, FETCH, & REALTIME
+       ===================================================================== */
+    function teardownRealtime() {
+      if (state.supabaseClient && state.realtimeChannel) {
+        try {
+          state.supabaseClient.removeChannel(state.realtimeChannel);
+        } catch {
+          // ignore
+        }
+      }
+      state.realtimeChannel = null;
+    }
+
+    function bootDataLayer() {
+      hideError();
+      updateModeBanner();
+
+      if (state.demoMode) {
+        setConnectionStatus("demo");
+        renderQueue();
+        return;
+      }
+
+      if (!isSupabaseConfigured(SUPABASE_URL, SUPABASE_ANON_KEY)) {
+        teardownRealtime();
+        state.supabaseClient = null;
+        state.jobs = [];
+        setConnectionStatus("unconfigured");
+        renderQueue();
+        return;
+      }
+
+      if (!window.supabase || typeof window.supabase.createClient !== "function") {
+        setConnectionStatus("offline", "SDK Missing");
+        showError("Could not load Supabase JS v2 from CDN. Check internet connection.");
+        renderQueue();
+        return;
+      }
+
+      try {
+        teardownRealtime();
+        state.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        subscribeRealtime();
+        fetchActiveJobs({ showSkeleton: true, isInitial: true });
+      } catch (err) {
+        setConnectionStatus("offline");
+        showError(`Supabase initialization error: ${err.message || "Unknown error"}`);
+        renderQueue();
+      }
+    }
+
+    async function resolveFileUrl(job) {
+      const direct = safeHttpUrl(job.file_url);
+      if (direct) return direct;
+      if (state.supabaseClient && job.file_path) {
+        const { data } = state.supabaseClient.storage
+          .from(STORAGE_BUCKET)
+          .getPublicUrl(job.file_path);
+        return safeHttpUrl(data?.publicUrl);
+      }
+      return null;
+    }
+
+    async function fetchActiveJobs({ showSkeleton = false, isInitial = false } = {}) {
+      if (state.demoMode) {
+        renderQueue();
+        return;
+      }
+      if (!state.supabaseClient || state.isSyncing) return;
+
+      state.isSyncing = true;
+      if (showSkeleton) {
+        dom.loadingGrid.classList.remove("hidden");
+        dom.jobGrid.classList.add("hidden");
+        dom.emptyState.classList.add("hidden");
+      }
+
+      try {
+        const nowIso = new Date().toISOString();
+        const { data, error } = await state.supabaseClient
+          .from(JOBS_TABLE)
+          .select("*")
+          .eq("shop_visible", true)
+          .gt("expires_at_shop", nowIso)
+          .order("created_at", { ascending: true });
+
+        if (error) throw error;
+
+        hideError();
+        const freshJobs = Array.isArray(data) ? data : [];
+        const previousIds = new Set(state.knownJobIds);
+        state.jobs = freshJobs;
+        state.knownJobIds = new Set(freshJobs.map((j) => j.id));
+
+        if (!isInitial) {
+          const hasNewWaiting = freshJobs.some(
+            (j) => !previousIds.has(j.id) && String(j.status || "WAITING").toUpperCase() === "WAITING"
+          );
+          if (hasNewWaiting) playDeskBell();
+        }
+      } catch (err) {
+        if (!navigator.onLine) {
+          setConnectionStatus("offline");
+        } else {
+          setConnectionStatus("reconnecting");
+        }
+        showError(`Could not load print jobs: ${err.message || "Check table permissions & URL."}`);
+      } finally {
+        state.isSyncing = false;
+        dom.loadingGrid.classList.add("hidden");
+        dom.jobGrid.classList.remove("hidden");
+        renderQueue();
+      }
+    }
+
+    function subscribeRealtime() {
+      if (!state.supabaseClient) return;
+      teardownRealtime();
+
+      setConnectionStatus("reconnecting");
+
+      state.realtimeChannel = state.supabaseClient
+        .channel("manuu-shopkeeper-desk")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: JOBS_TABLE },
+          (payload) => handleRealtimePayload(payload)
+        )
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            setConnectionStatus("live");
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            setConnectionStatus("reconnecting");
+          } else if (status === "CLOSED") {
+            setConnectionStatus(navigator.onLine ? "reconnecting" : "offline");
+          }
+        });
+    }
+
+    function handleRealtimePayload(payload) {
+      if (state.demoMode || !payload) return;
+      const nowMs = Date.now();
+      const eventType = payload.eventType;
+
+      if (eventType === "DELETE" && payload.old) {
+        state.jobs = state.jobs.filter((j) => j.id !== payload.old.id);
+        state.knownJobIds.delete(payload.old.id);
+        renderQueue();
+        return;
+      }
+
+      const row = payload.new;
+      if (!row || row.id == null) return;
+
+      const idx = state.jobs.findIndex((j) => j.id === row.id);
+      const isNew = !state.knownJobIds.has(row.id);
+
+      if (isJobActive(row, nowMs)) {
+        if (idx >= 0) {
+          state.jobs[idx] = row;
+        } else {
+          state.jobs.push(row);
+        }
+        state.knownJobIds.add(row.id);
+
+        if (isNew && String(row.status || "WAITING").toUpperCase() === "WAITING") {
+          playDeskBell();
+          showToast(`New job received: ${formatToken(row)}`);
+        }
+      } else {
+        if (idx >= 0) state.jobs.splice(idx, 1);
+      }
+
+      renderQueue();
+    }
+
+    /* =====================================================================
+       SAMPLE PREVIEW DATA (explicitly user-triggered via "Preview Demo Tickets")
+       ===================================================================== */
+    function createDemoJobs() {
+      const now = Date.now();
+      const min = 60 * 1000;
+      return [
+        {
+          id: "demo-101",
+          token_code: "M-101",
+          student_name: "Aisha Siddiqui",
+          created_at: new Date(now - 14 * min).toISOString(),
+          expires_at_shop: new Date(now + 46 * min).toISOString(),
+          shop_visible: true,
+          status: "WAITING",
+          location_status: "NOT_AT_LOCATION",
+          distance_meters: 420,
+          file_type: "PDF",
+          file_name: "Urdu_Literature_Sem4_Notes.pdf",
+          file_size_bytes: 3420180,
+          color_mode: "BW",
+          copies: 2,
+          page_range: "1–18",
+          sides: "DOUBLE",
+          estimated_cost: 36,
+          file_url: "",
+        },
+        {
+          id: "demo-102",
+          token_code: "M-102",
+          student_name: "Mohammad Tariq",
+          created_at: new Date(now - 9 * min).toISOString(),
+          expires_at_shop: new Date(now + 51 * min).toISOString(),
+          shop_visible: true,
+          status: "WAITING",
+          location_status: "AT_LOCATION",
+          distance_meters: 14,
+          file_type: "PDF",
+          file_name: "CS_Algorithms_Lab_Record.pdf",
+          file_size_bytes: 1852410,
+          color_mode: "COLOR",
+          copies: 1,
+          page_range: "All pages",
+          sides: "SINGLE",
+          estimated_cost: 80,
+          file_url: "",
+        },
+        {
+          id: "demo-103",
+          token_code: "M-103",
+          student_name: "Zoya Fatema",
+          created_at: new Date(now - 5 * min).toISOString(),
+          expires_at_shop: new Date(now + 9 * min + 25000).toISOString(),
+          shop_visible: true,
+          status: "WAITING",
+          location_status: "AT_LOCATION",
+          distance_meters: 22,
+          file_type: "PHOTO",
+          file_name: "MANUU_ID_Verification_Card.jpg",
+          file_size_bytes: 845120,
+          color_mode: "COLOR",
+          copies: 2,
+          page_range: "1",
+          sides: "SINGLE",
+          estimated_cost: 20,
+          file_url: "",
+        },
+        {
+          id: "demo-104",
+          token_code: "M-104",
+          student_name: "",
+          created_at: new Date(now - 2 * min).toISOString(),
+          expires_at_shop: new Date(now + 58 * min).toISOString(),
+          shop_visible: true,
+          status: "WAITING",
+          location_status: "UNKNOWN",
+          distance_meters: null,
+          file_type: "PDF",
+          file_name: "Economics_Assignment_Draft.pdf",
+          file_size_bytes: 512000,
+          color_mode: "BW",
+          copies: 1,
+          page_range: "1–6",
+          sides: "SINGLE",
+          estimated_cost: 12,
+          file_url: "",
+        },
+      ];
+    }
+
+    function toggleDemoMode() {
+      if (state.demoMode) {
+        state.demoMode = false;
+        state.jobs = [];
+        bootDataLayer();
+        showToast("Exited preview mode");
+      } else {
+        teardownRealtime();
+        state.demoMode = true;
+        state.jobs = createDemoJobs();
+        state.knownJobIds = new Set(state.jobs.map((j) => j.id));
+        setConnectionStatus("demo");
+        updateModeBanner();
+        hideError();
+        renderQueue();
+        showToast("Loaded sample tickets for preview");
+      }
+    }
+
+    function simulateIncomingDemoJob() {
+      if (!state.demoMode) return;
+      const now = Date.now();
+      const num = state.demoCounter++;
+      const sampleNames = ["Farhan Ahmed", "Sana Kausar", "Imran Ali", "Hina Parveen"];
+      const sampleFiles = [
+        "Operating_Systems_Unit3.pdf",
+        "Research_Proposal_Final.pdf",
+        "Passport_Photo_Sheet.png",
+        "Education_Pedagogy_Handout.pdf",
+      ];
+      const name = sampleNames[num % sampleNames.length];
+      const file = sampleFiles[num % sampleFiles.length];
+      const isAtShop = num % 2 === 0;
+      const isPhoto = file.endsWith(".png");
+      const newJob = {
+        id: `demo-${num}`,
+        token_code: `M-${num}`,
+        student_name: name,
+        created_at: new Date(now).toISOString(),
+        expires_at_shop: new Date(now + QUEUE_TTL_MS).toISOString(),
+        shop_visible: true,
+        status: "WAITING",
+        location_status: isAtShop ? "AT_LOCATION" : "NOT_AT_LOCATION",
+        distance_meters: isAtShop ? 9 + (num % 15) : 180 + (num % 300),
+        file_type: isPhoto ? "PHOTO" : "PDF",
+        file_name: file,
+        file_size_bytes: 650000 + (num % 5) * 420000,
+        color_mode: isPhoto || num % 3 === 0 ? "COLOR" : "BW",
+        copies: (num % 3) + 1,
+        page_range: isPhoto ? "1" : "1–10",
+        sides: num % 2 === 0 ? "DOUBLE" : "SINGLE",
+        estimated_cost: isPhoto ? 25 : 20 + (num % 4) * 10,
+        file_url: "",
+      };
+      state.jobs.push(newJob);
+      state.knownJobIds.add(newJob.id);
+      playDeskBell();
+      renderQueue();
+      showToast(`New job received: #M-${num}`);
+    }
+
+    /* =====================================================================
+       JOB ACTIONS (View/Print, Download, Mark Printed, Remove)
+       ===================================================================== */
+
+    /**
+     * Records a job as printed in Supabase daily_stats via RPC.
+     * Supabase deduplicates by job id so clicking both Print and Download counts once.
+     * Runs non-blockingly so browser print/download gestures are never interrupted.
+     */
+    async function recordJobPrinted(job) {
+      if (state.demoMode || !state.supabaseClient || !job || job.id == null) return;
+      const payload = buildRecordJobPrintedPayload(job);
+      try {
+        const { error } = await state.supabaseClient.rpc("record_job_printed", payload);
+        if (error) {
+          console.warn("record_job_printed RPC error:", error.message || error);
+        }
+      } catch (err) {
+        console.warn("record_job_printed RPC request failed:", err?.message || err);
+      }
+    }
+
+    async function handleViewPrint(job) {
+      const url = await resolveFileUrl(job);
+      if (!url) {
+        showToast(state.demoMode ? "Preview ticket — no live file attached" : "File URL is missing or invalid");
+        return;
+      }
+      void recordJobPrinted(job);
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    async function handleDownload(job) {
+      const url = await resolveFileUrl(job);
+      if (!url) {
+        showToast(state.demoMode ? "Preview ticket — no live file attached" : "File URL is missing or invalid");
+        return;
+      }
+      void recordJobPrinted(job);
+      const fileName = String(job.file_name || "print-job").replace(/[\\/:*?"<>|]+/g, "_");
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("fetch failed");
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        showToast(`Downloading ${fileName}`);
+      } catch {
+        // Cross-origin fallback when CORS prevents blob download
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    }
+
+    async function handleMarkPrinted(job, cardEl) {
+      const tokenLabel = formatToken(job);
+      if (cardEl) cardEl.classList.add("removing");
+
+      // Optimistic removal
+      const snapshot = state.jobs.slice();
+      setTimeout(() => {
+        state.jobs = state.jobs.filter((j) => j.id !== job.id);
+        renderQueue();
+      }, 180);
+
+      if (state.demoMode) {
+        showToast(`${tokenLabel} marked as printed`);
+        return;
+      }
+
+      if (!state.supabaseClient) return;
+      try {
+        const { error } = await state.supabaseClient
+          .from(JOBS_TABLE)
+          .update({ status: "PRINTED", shop_visible: false })
+          .eq("id", job.id);
+
+        if (error) throw error;
+        showToast(`${tokenLabel} marked as printed`);
+      } catch (err) {
+        // Roll back optimistic removal on error
+        state.jobs = snapshot;
+        renderQueue();
+        showError(`Could not mark ${tokenLabel} as printed: ${err.message || "Permission denied"}`);
+      }
+    }
+
+    function openRemoveModal(job) {
+      state.pendingRemoveJob = job;
+      dom.removeModalToken.textContent = formatToken(job);
+      dom.removeModalFile.textContent = job.file_name || "this file";
+      dom.removeModal.classList.remove("hidden");
+      dom.removeCancelBtn.focus();
+    }
+
+    async function confirmRemoveJob() {
+      const job = state.pendingRemoveJob;
+      closeModal(dom.removeModal);
+      state.pendingRemoveJob = null;
+      if (!job) return;
+
+      const tokenLabel = formatToken(job);
+      const snapshot = state.jobs.slice();
+      state.jobs = state.jobs.filter((j) => j.id !== job.id);
+      renderQueue();
+
+      if (state.demoMode) {
+        showToast(`${tokenLabel} removed from queue`);
+        return;
+      }
+
+      if (!state.supabaseClient) return;
+      try {
+        const { error } = await state.supabaseClient
+          .from(JOBS_TABLE)
+          .update({ shop_visible: false })
+          .eq("id", job.id);
+        if (error) throw error;
+        showToast(`${tokenLabel} removed from queue`);
+      } catch (err) {
+        state.jobs = snapshot;
+        renderQueue();
+        showError(`Could not remove ${tokenLabel}: ${err.message || "Permission denied"}`);
+      }
+    }
+
+    /* =====================================================================
+       SVG ICON FACTORY (Static constant SVGs only — zero user data)
+       ===================================================================== */
+    function makeSvg(pathMarkup, className = "w-4 h-4") {
+      const wrap = document.createElement("span");
+      wrap.className = "inline-flex items-center justify-center shrink-0";
+      wrap.setAttribute("aria-hidden", "true");
+      wrap.innerHTML = `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pathMarkup}</svg>`;
+      return wrap.firstElementChild;
+    }
+
+    const ICONS = {
+      pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+      pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+      photo: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+      print: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/>',
+      download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+      clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    };
+
+    /* =====================================================================
+       JOB CARD BUILDER (100% safe DOM construction via textContent)
+       ===================================================================== */
+    function buildJobCard(job, nowMs) {
+      const specs = extractSpecs(job);
+      const locStatus = normalizeLocationStatus(job.location_status);
+      const isAtShop = locStatus === "AT_LOCATION";
+      const distText = formatDistance(job.distance_meters);
+      const expMs = job.expires_at_shop ? new Date(job.expires_at_shop).getTime() : nowMs + QUEUE_TTL_MS;
+      const remainingMs = Math.max(0, expMs - nowMs);
+      const progressPct = Math.min(100, Math.max(0, (remainingMs / QUEUE_TTL_MS) * 100));
+
+      const card = document.createElement("article");
+      card.className = "ticket-card ticket-enter p-5 flex flex-col gap-4";
+      card.dataset.jobId = String(job.id);
+      card.dataset.testid = "job-card";
+
+      /* Row 1: Token Stamp + Location Badge */
+      const topRow = document.createElement("div");
+      topRow.className = "flex items-center justify-between gap-3";
+
+      const tokenEl = document.createElement("span");
+      tokenEl.className = "token-stamp";
+      tokenEl.textContent = formatToken(job);
+
+      const locBadge = document.createElement("span");
+      if (isAtShop) {
+        locBadge.className =
+          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#ECFDF5] dark:bg-[#123128] text-[#065F46] dark:text-[#6EE7B7] border border-emerald-200 dark:border-emerald-800 whitespace-nowrap";
+        locBadge.appendChild(makeSvg(ICONS.pin, "w-3.5 h-3.5"));
+        const locTxt = document.createElement("span");
+        locTxt.textContent = distText ? `At Shop (${distText})` : "At Shop";
+        locBadge.appendChild(locTxt);
+      } else if (locStatus === "UNKNOWN" && !distText) {
+        locBadge.className =
+          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tonal-paper text-ink-secondary border border-hairline whitespace-nowrap";
+        locBadge.appendChild(makeSvg(ICONS.pin, "w-3.5 h-3.5"));
+        const locTxt = document.createElement("span");
+        locTxt.textContent = "Location Unknown";
+        locBadge.appendChild(locTxt);
+      } else {
+        locBadge.className =
+          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF7ED] dark:bg-[#3B2618] text-[#9A3412] dark:text-[#FDBA74] border border-orange-200 dark:border-orange-900 whitespace-nowrap";
+        locBadge.appendChild(makeSvg(ICONS.pin, "w-3.5 h-3.5"));
+        const locTxt = document.createElement("span");
+        locTxt.textContent = distText ? `Remote (${distText} away)` : "Remote";
+        locBadge.appendChild(locTxt);
+      }
+
+      topRow.append(tokenEl, locBadge);
+
+      /* Row 2: Student Name & Upload Time */
+      const studentBlock = document.createElement("div");
+      const studentName = document.createElement("h2");
+      studentName.className = "text-base font-bold text-ink truncate leading-snug";
+      studentName.textContent = String(job.student_name || "").trim() || "Student";
+
+      const metaLine = document.createElement("div");
+      metaLine.className = "flex items-center gap-1.5 text-xs text-ink-muted mt-0.5 tabular-nums";
+      const timeSpan = document.createElement("span");
+      timeSpan.textContent = `Uploaded ${formatUploadTime(job.created_at)}`;
+      const sep = document.createElement("span");
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = "·";
+      const ageSpan = document.createElement("span");
+      ageSpan.className = "job-age";
+      ageSpan.dataset.createdAt = job.created_at || "";
+      ageSpan.textContent = formatRelativeAge(job.created_at, nowMs);
+      metaLine.append(timeSpan, sep, ageSpan);
+      studentBlock.append(studentName, metaLine);
+
+      /* Perforated Tear Divider with side ticket punch-outs */
+      const perf = document.createElement("div");
+      perf.className = "ticket-perforation";
+      perf.setAttribute("aria-hidden", "true");
+
+      /* Row 3: File Info (flat tonal paper row — zero nested border) */
+      const fileRow = document.createElement("div");
+      fileRow.className = "flex items-center gap-3 p-3 rounded-2xl tonal-paper min-w-0";
+
+      const fileIconWrap = document.createElement("div");
+      fileIconWrap.className = specs.isPhoto
+        ? "w-10 h-10 rounded-xl bg-[#FEF9C3] dark:bg-[#3A3217] text-[#854D0E] dark:text-[#FDE047] flex items-center justify-center shrink-0"
+        : "w-10 h-10 rounded-xl bg-[#FFF7ED] dark:bg-[#3B2618] text-[#C2410C] dark:text-[#FB923C] flex items-center justify-center shrink-0";
+      fileIconWrap.appendChild(makeSvg(specs.isPhoto ? ICONS.photo : ICONS.pdf, "w-5 h-5"));
+
+      const fileMeta = document.createElement("div");
+      fileMeta.className = "min-w-0 flex-1";
+      const fileName = document.createElement("p");
+      fileName.className = "text-sm font-semibold text-ink truncate";
+      const cleanName = String(job.file_name || "Untitled document");
+      fileName.textContent = cleanName;
+      fileName.title = cleanName;
+
+      const fileSub = document.createElement("p");
+      fileSub.className = "text-xs text-ink-muted tabular-nums mt-0.5";
+      const fileSize = formatFileSize(job.file_size_bytes ?? job.file_size);
+      fileSub.textContent = `${specs.fileTypeLabel} · ${fileSize}`;
+
+      fileMeta.append(fileName, fileSub);
+      fileRow.append(fileIconWrap, fileMeta);
+
+      /* Row 4: Print Specs (clean 2x2 grid — unboxed typographic hierarchy) */
+      const specsGrid = document.createElement("dl");
+      specsGrid.className = "grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm";
+
+      const specEntries = [
+        {
+          label: "Color Mode",
+          value: specs.colorLabel,
+          accent: specs.isColor
+            ? "text-[#C2410C] dark:text-[#FB923C] font-bold"
+            : "text-ink font-semibold",
+        },
+        { label: "Copies", value: specs.copiesLabel, accent: "text-ink font-semibold tabular-nums" },
+        { label: "Page Range", value: specs.pageRange, accent: "text-ink font-semibold tabular-nums truncate" },
+        { label: "Sides", value: specs.sidesLabel, accent: "text-ink font-semibold" },
+      ];
+
+      specEntries.forEach((entry) => {
+        const cell = document.createElement("div");
+        cell.className = "min-w-0";
+        const dt = document.createElement("dt");
+        dt.className = "text-[11px] font-medium text-ink-muted leading-tight";
+        dt.textContent = entry.label;
+        const dd = document.createElement("dd");
+        dd.className = `text-sm mt-0.5 ${entry.accent}`;
+        dd.textContent = entry.value;
+        dd.title = entry.value;
+        cell.append(dt, dd);
+        specsGrid.appendChild(cell);
+      });
+
+      /* Row 5: Estimated Cost & Live Countdown Timer */
+      const costRow = document.createElement("div");
+      costRow.className = "pt-3 dashed-divider flex items-end justify-between gap-3";
+
+      const costBlock = document.createElement("div");
+      const costLabel = document.createElement("p");
+      costLabel.className = "text-[11px] font-medium text-ink-muted";
+      costLabel.textContent = "Estimated Cost";
+      const costVal = document.createElement("p");
+      costVal.className = "font-mono text-2xl font-bold text-ink tabular-nums leading-tight mt-0.5";
+      costVal.textContent = formatCost(job.estimated_cost ?? job.total_cost ?? job.price);
+      costBlock.append(costLabel, costVal);
+
+      const timerBlock = document.createElement("div");
+      timerBlock.className = "text-right";
+      const timerWrap = document.createElement("div");
+      timerWrap.className = "inline-flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums job-timer";
+      timerWrap.dataset.expiresAt = job.expires_at_shop || "";
+      applyTimerTone(timerWrap, remainingMs);
+      timerWrap.appendChild(makeSvg(ICONS.clock, "w-3.5 h-3.5"));
+      const timerText = document.createElement("span");
+      timerText.className = "timer-text";
+      timerText.textContent = `${formatCountdown(remainingMs)} left`;
+      timerWrap.appendChild(timerText);
+
+      const barTrack = document.createElement("div");
+      barTrack.className = "w-24 h-1.5 rounded-full tonal-paper overflow-hidden mt-1.5 ml-auto";
+      const barFill = document.createElement("div");
+      barFill.className = "h-full rounded-full timer-bar transition-all duration-500";
+      barFill.style.width = `${progressPct}%`;
+      barFill.style.backgroundColor = getTimerBarColor(remainingMs);
+      barTrack.appendChild(barFill);
+
+      timerBlock.append(timerWrap, barTrack);
+      costRow.append(costBlock, timerBlock);
+
+      /* Row 6: Action Buttons */
+      const actions = document.createElement("div");
+      actions.className = "mt-auto pt-1 space-y-2";
+
+      const viewPrintBtn = document.createElement("button");
+      viewPrintBtn.type = "button";
+      viewPrintBtn.className =
+        "btn-primary w-full h-10 rounded-xl inline-flex items-center justify-center gap-2 text-sm font-semibold cursor-pointer";
+      viewPrintBtn.setAttribute("aria-label", `View and print ${formatToken(job)}`);
+      viewPrintBtn.appendChild(makeSvg(ICONS.print, "w-4 h-4"));
+      const vpLabel = document.createElement("span");
+      vpLabel.textContent = "View / Print";
+      viewPrintBtn.appendChild(vpLabel);
+      viewPrintBtn.addEventListener("click", () => handleViewPrint(job));
+
+      const secondaryRow = document.createElement("div");
+      secondaryRow.className = "flex items-center gap-2";
+
+      const downloadBtn = document.createElement("button");
+      downloadBtn.type = "button";
+      downloadBtn.className =
+        "btn-stone flex-1 h-9 px-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap";
+      downloadBtn.setAttribute("aria-label", `Download ${cleanName}`);
+      downloadBtn.appendChild(makeSvg(ICONS.download, "w-3.5 h-3.5"));
+      const dlText = document.createElement("span");
+      dlText.textContent = "Download";
+      downloadBtn.appendChild(dlText);
+      downloadBtn.addEventListener("click", () => handleDownload(job));
+
+      const printedBtn = document.createElement("button");
+      printedBtn.type = "button";
+      printedBtn.className =
+        "btn-emerald flex-1 h-9 px-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap";
+      printedBtn.setAttribute("aria-label", `Mark ${formatToken(job)} printed`);
+      printedBtn.appendChild(makeSvg(ICONS.check, "w-3.5 h-3.5"));
+      const prText = document.createElement("span");
+      prText.textContent = "Mark Printed";
+      printedBtn.appendChild(prText);
+      printedBtn.addEventListener("click", () => handleMarkPrinted(job, card));
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className =
+        "btn-remove w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 cursor-pointer";
+      removeBtn.setAttribute("aria-label", `Remove ${formatToken(job)}`);
+      removeBtn.title = "Remove from queue";
+      removeBtn.appendChild(makeSvg(ICONS.trash, "w-4 h-4"));
+      removeBtn.addEventListener("click", () => openRemoveModal(job));
+
+      secondaryRow.append(downloadBtn, printedBtn, removeBtn);
+      actions.append(viewPrintBtn, secondaryRow);
+
+      card.append(topRow, studentBlock, perf, fileRow, specsGrid, costRow, actions);
+      return card;
+    }
+
+    function applyTimerTone(el, remainingMs) {
+      el.classList.remove(
+        "text-ink-secondary",
+        "text-amber-700",
+        "dark:text-amber-400",
+        "text-red-700",
+        "dark:text-red-400"
+      );
+      if (remainingMs <= 2 * 60 * 1000) {
+        el.classList.add("text-red-700", "dark:text-red-400");
+      } else if (remainingMs <= 10 * 60 * 1000) {
+        el.classList.add("text-amber-700", "dark:text-amber-400");
+      } else {
+        el.classList.add("text-ink-secondary");
+      }
+    }
+
+    function getTimerBarColor(remainingMs) {
+      if (remainingMs <= 2 * 60 * 1000) return "#DC2626";
+      if (remainingMs <= 10 * 60 * 1000) return "#D97706";
+      return "#10B981";
+    }
+
+    /* =====================================================================
+       RENDER QUEUE & COUNTERS
+       ===================================================================== */
+    function renderQueue() {
+      const nowMs = Date.now();
+      const active = state.jobs.filter((j) => isJobActive(j, nowMs));
+      state.jobs = active;
+
+      const sorted = sortJobs(active, state.sortMode);
+      const atShopCount = sorted.filter(
+        (j) => normalizeLocationStatus(j.location_status) === "AT_LOCATION"
+      ).length;
+
+      dom.countWaiting.textContent = String(sorted.length);
+      dom.countAtShop.textContent = String(atShopCount);
+
+      if (sorted.length === 0) {
+        dom.jobGrid.innerHTML = "";
+        dom.jobGrid.classList.add("hidden");
+        dom.emptyState.classList.remove("hidden");
+        return;
+      }
+
+      dom.emptyState.classList.add("hidden");
+      dom.jobGrid.classList.remove("hidden");
+      const frag = document.createDocumentFragment();
+      sorted.forEach((job) => frag.appendChild(buildJobCard(job, nowMs)));
+      dom.jobGrid.replaceChildren(frag);
+    }
+
+    /* =====================================================================
+       1-SECOND LIVE COUNTDOWN TICKER (auto-hides cards at 00:00)
+       ===================================================================== */
+    function tickCountdowns() {
+      const nowMs = Date.now();
+      let anyExpired = false;
+
+      const timerEls = dom.jobGrid.querySelectorAll(".job-timer");
+      timerEls.forEach((el) => {
+        const expIso = el.dataset.expiresAt;
+        if (!expIso) return;
+        const expMs = new Date(expIso).getTime();
+        const remainingMs = expMs - nowMs;
+        if (remainingMs <= 0) {
+          anyExpired = true;
+          return;
+        }
+        const textNode = el.querySelector(".timer-text");
+        if (textNode) textNode.textContent = `${formatCountdown(remainingMs)} left`;
+        applyTimerTone(el, remainingMs);
+
+        const bar = el.parentElement?.querySelector(".timer-bar");
+        if (bar) {
+          bar.style.width = `${Math.min(100, Math.max(0, (remainingMs / QUEUE_TTL_MS) * 100))}%`;
+          bar.style.backgroundColor = getTimerBarColor(remainingMs);
+        }
+      });
+
+      const ageEls = dom.jobGrid.querySelectorAll(".job-age");
+      ageEls.forEach((el) => {
+        if (el.dataset.createdAt) {
+          el.textContent = formatRelativeAge(el.dataset.createdAt, nowMs);
+        }
+      });
+
+      if (anyExpired) {
+        renderQueue();
+      }
+    }
+
+    function startTicker() {
+      stopTicker();
+      state.tickerId = setInterval(tickCountdowns, 1000);
+    }
+
+    function stopTicker() {
+      if (state.tickerId) {
+        clearInterval(state.tickerId);
+        state.tickerId = null;
+      }
+    }
+
+    /* =====================================================================
+       MODAL HELPERS
+       ===================================================================== */
+    function openSettingsModal() {
+      dom.pinChangeMsg.textContent = "";
+      dom.pinChangeMsg.classList.add("hidden");
+      dom.pinChangeForm.reset();
+      dom.settingsModal.classList.remove("hidden");
+      dom.currentPinInput.focus();
+    }
+
+    function closeModal(modalEl) {
+      if (modalEl) modalEl.classList.add("hidden");
+    }
+
+    /* =====================================================================
+       EVENT WIRING
+       ===================================================================== */
+    function bindEvents() {
+      // PIN Keypad clicks
+      document.querySelectorAll("[data-digit]").forEach((btn) => {
+        btn.addEventListener("click", () => pushPinDigit(btn.dataset.digit));
+      });
+      dom.pinClearBtn.addEventListener("click", clearPin);
+      dom.pinBackspaceBtn.addEventListener("click", popPinDigit);
+      dom.pinThemeBtn.addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
+
+      // Physical keyboard support on PIN gate & Escape for modals
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (!dom.settingsModal.classList.contains("hidden")) {
+            closeModal(dom.settingsModal);
+            return;
+          }
+          if (!dom.removeModal.classList.contains("hidden")) {
+            closeModal(dom.removeModal);
+            return;
+          }
+          if (!dom.pinGate.classList.contains("hidden")) {
+            clearPin();
+          }
+          return;
+        }
+        if (dom.pinGate.classList.contains("hidden")) return;
+        if (/^\d$/.test(e.key)) {
+          pushPinDigit(e.key);
+        } else if (e.key === "Backspace") {
+          e.preventDefault();
+          popPinDigit();
+        } else if (e.key === "Enter") {
+          submitPin();
+        }
+      });
+
+      // Header controls
+      dom.refreshBtn.addEventListener("click", () => {
+        dom.refreshIcon.classList.remove("spin-once");
+        void dom.refreshIcon.offsetWidth;
+        dom.refreshIcon.classList.add("spin-once");
+        if (state.demoMode) {
+          renderQueue();
+          showToast("Preview queue refreshed");
+        } else {
+          fetchActiveJobs();
+        }
+      });
+
+      dom.audioToggleBtn.addEventListener("click", () => {
+        state.audioEnabled = !state.audioEnabled;
+        localStorage.setItem(STORAGE_KEYS.audio, String(state.audioEnabled));
+        updateAudioUI();
+        if (state.audioEnabled) {
+          ensureAudioContext();
+          playDeskBell(true);
+          showToast("Desk chime enabled");
+        } else {
+          showToast("Desk chime muted");
+        }
+      });
+
+      dom.themeToggleBtn.addEventListener("click", () => {
+        applyTheme(state.theme === "dark" ? "light" : "dark");
+      });
+
+      dom.settingsBtn.addEventListener("click", openSettingsModal);
+      dom.lockBtn.addEventListener("click", lockDashboard);
+
+      // Sort segmented control
+      dom.sortFifoBtn.addEventListener("click", () => setSortMode("fifo"));
+      dom.sortLocationBtn.addEventListener("click", () => setSortMode("location"));
+
+      // Mode banner actions
+      dom.bannerDemoBtn.addEventListener("click", toggleDemoMode);
+      dom.bannerSimulateBtn.addEventListener("click", simulateIncomingDemoJob);
+
+      // Empty state & error retry
+      dom.emptyRefreshBtn.addEventListener("click", () => {
+        if (state.demoMode) {
+          renderQueue();
+        } else {
+          fetchActiveJobs({ showSkeleton: true });
+        }
+      });
+      dom.emptyDemoBtn.addEventListener("click", toggleDemoMode);
+      dom.errorRetryBtn.addEventListener("click", () => bootDataLayer());
+
+      // Settings modal
+      dom.settingsCloseBtn.addEventListener("click", () => closeModal(dom.settingsModal));
+      dom.settingsModal.addEventListener("click", (e) => {
+        if (e.target === dom.settingsModal) closeModal(dom.settingsModal);
+      });
+
+      dom.testChimeBtn.addEventListener("click", () => {
+        ensureAudioContext();
+        playDeskBell(true);
+      });
+
+      dom.pinChangeForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const current = dom.currentPinInput.value.trim();
+        const next = dom.newPinInput.value.trim();
+        const confirm = dom.confirmPinInput.value.trim();
+        const msg = dom.pinChangeMsg;
+
+        if (current !== getActivePin()) {
+          msg.className = "text-xs font-semibold min-h-[16px] text-red-700 dark:text-red-400";
+          msg.textContent = "Current PIN is incorrect.";
+          return;
+        }
+        if (!isValidPin(next)) {
+          msg.className = "text-xs font-semibold min-h-[16px] text-red-700 dark:text-red-400";
+          msg.textContent = "New PIN must be exactly 4 digits.";
+          return;
+        }
+        if (next !== confirm) {
+          msg.className = "text-xs font-semibold min-h-[16px] text-red-700 dark:text-red-400";
+          msg.textContent = "New PIN and confirmation do not match.";
+          return;
+        }
+
+        localStorage.setItem(STORAGE_KEYS.pin, next);
+        dom.pinChangeForm.reset();
+        msg.className = "text-xs font-semibold min-h-[16px] text-emerald-700 dark:text-emerald-400";
+        msg.textContent = "Desk PIN updated successfully.";
+        showToast("Shopkeeper PIN updated");
+      });
+
+      // Remove confirmation modal
+      dom.removeCancelBtn.addEventListener("click", () => closeModal(dom.removeModal));
+      dom.removeConfirmBtn.addEventListener("click", confirmRemoveJob);
+      dom.removeModal.addEventListener("click", (e) => {
+        if (e.target === dom.removeModal) closeModal(dom.removeModal);
+      });
+
+      // Automatic lifecycle re-sync on network restore & tab focus
+      window.addEventListener("online", () => {
+        if (dom.pinGate.classList.contains("hidden") && !state.demoMode) {
+          bootDataLayer();
+          showToast("Back online — syncing queue");
+        }
+      });
+
+      window.addEventListener("offline", () => {
+        if (!state.demoMode) setConnectionStatus("offline");
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && !dom.pinGate.classList.contains("hidden")) {
+          return;
+        }
+        if (document.visibilityState === "visible" && !state.demoMode && state.supabaseClient) {
+          fetchActiveJobs();
+        }
+      });
+    }
+
+    /* =====================================================================
+       INIT
+       ===================================================================== */
+    function init() {
+      applyTheme(state.theme);
+      updateAudioUI();
+      updateSortUI();
+      bindEvents();
+
+      if (sessionStorage.getItem(STORAGE_KEYS.unlocked) === "true") {
+        unlockDashboard();
+      } else {
+        renderPinSlots();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

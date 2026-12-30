@@ -1,0 +1,6 @@
+{
+  "name": "MANUU Print — Shopkeeper Desk",
+  "description": "Single-file, real-time print queue dashboard for the Maulana Azad National Urdu University print shop desk.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
